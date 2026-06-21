@@ -1,0 +1,85 @@
+{
+  "manifest_version": "0.2",
+  "name": "unity-hub-mcp",
+  "display_name": "Unity Hub MCP",
+  "version": "2.1.0",
+  "description": "Komplette Spiel-Entwicklungs-Engine: erstellt UND integriert Grafik inkl. Premium-PBR-Texturen. Baut Unity-Spiele headless (Code → eigene 3D/2D-Assets → Szene → animierte Charaktere → .exe).",
+  "long_description": "Professioneller MCP-Server mit 94 Tools — eine komplette Game-Dev-Pipeline. UNITY: Editoren/Projekte/Build/Tests/Pakete, Szenen aus JSON (volles PBR-Material: BaseColor+Normal+AO+Metallic/Mask, Physik, Prefabs, Post-Processing/Bloom, UI), Animator + Animations-Clips, 2D/Sprites, Compile-Check, visuelle QA (Render→PNG), Laufzeit-Profiling. PREMIUM-TEXTUREN: CC0-PBR-Bibliotheken ambientCG (search/download_pbr_material) und Poly Haven (download_polyhaven_texture) — gescannte 1K–8K-Sets, kostenlos — plus selbst erzeugte tileable Texturen via Blender-CYCLES-Bake (blender_bake_pbr: brick/rock/wood/metal). Maps werden in build_scene automatisch korrekt verdrahtet (NormalMap-Import + _NORMALMAP, AO/Mask linear). ASSET-ERSTELLUNG (headless): Blender (blender_run_python erzeugt Meshes/Materialien/Export GLB+FBX, blender_render_preview rendert via CYCLES), free-tex-packer (Sprite-Atlanten), Figma-REST-API (UI→PNG/SVG), Krita (.kra→PNG + Hand-Polish). So entstehen einheitliche Premium-2D/3D-Grafiken im MCP selbst und werden direkt ins Spiel verbaut. Editoren/Module verwalten, Projekte erstellen/öffnen/registrieren, Player bauen, Tests laufen lassen, Pakete verwalten, Hub-Einstellungen, Logs/Jobs, Lizenz, Deep-Links, GUI-Klick-Automation (pywinauto) sowie eine vollwertige Game-Authoring-Schicht: C#-MonoBehaviours schreiben, ganze Szenen aus JSON bauen — mit URP-Materialien, Physik (Rigidbody/PhysicsMaterial), Komponenten-Properties inkl. Objekt-/Asset-Referenzen, Prefabs, Umgebung — plus configure_project (PlayerSettings/Tags/Layer/Quality). Mastery-Schicht: check_compile (strukturierte Compiler-Fehler für Auto-Fix), Asset-Pipeline (import_external_asset/configure_asset_import), capture_scene_render (Szene→PNG für visuelle KI-Prüfung) und analyze_scene_performance (Polycount/Draw-Call-Proxy). Hybrid aus Hub-CLI, Editor-CLI (-batchmode/-executeMethod), Datei/JSON, Logs, Release-API. Sicherheit: Confirm-Gates, Pfad-Sandbox, Auto-Backups, Audit-Log.",
+  "author": {
+    "name": "Maurice Putinas"
+  },
+  "license": "MIT",
+  "keywords": ["unity", "unity hub", "game development", "automation", "build", "windows"],
+  "server": {
+    "type": "python",
+    "entry_point": "server/unity_hub_mcp/__main__.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "${__dirname}/server",
+        "run",
+        "python",
+        "-m",
+        "unity_hub_mcp"
+      ],
+      "env": {
+        "UNITY_HUB_MCP_ALLOWED_ROOTS": "${user_config.allowed_roots}",
+        "UNITY_HUB_EXE": "${user_config.hub_exe}",
+        "PYTHONUTF8": "1"
+      }
+    }
+  },
+  "user_config": {
+    "allowed_roots": {
+      "type": "string",
+      "title": "Erlaubte Projekt-Ordner",
+      "description": "Mit Semikolon getrennte Ordner, in die der Server schreiben/Projekte anlegen darf (z. B. C:\\Users\\DeinName;D:\\Projekte). Leer lassen = Auto-Erkennung (Home, Hub-AppData, Server-Datenbereich).",
+      "default": "",
+      "required": false
+    },
+    "hub_exe": {
+      "type": "string",
+      "title": "Pfad zu Unity Hub.exe (optional)",
+      "description": "Nur setzen, wenn Unity Hub nicht unter dem Standardpfad installiert ist. Leer lassen für Auto-Erkennung.",
+      "default": "",
+      "required": false
+    }
+  },
+  "tools": [
+    { "name": "get_environment_status", "description": "Hub/Editor-Status, installierte Editoren, Pfade" },
+    { "name": "list_installed_editors", "description": "Installierte Unity-Editoren auflisten" },
+    { "name": "install_editor", "description": "Editor (+Module) installieren (Job)" },
+    { "name": "list_recent_projects", "description": "Im Hub bekannte Projekte" },
+    { "name": "create_project", "description": "Neues Unity-Projekt erstellen" },
+    { "name": "open_project", "description": "Projekt im Editor öffnen" },
+    { "name": "build_player", "description": "Player/.exe bauen" },
+    { "name": "run_tests", "description": "Unity-Tests ausführen (NUnit)" },
+    { "name": "write_script", "description": "C#-MonoBehaviour ins Projekt schreiben" },
+    { "name": "build_scene", "description": "Profi-Szene aus JSON: Material/Physik/Properties/Referenzen/Prefabs" },
+    { "name": "configure_project", "description": "PlayerSettings, Tags, Layer, Quality setzen" },
+    { "name": "check_compile", "description": "Skripte kompilieren + Compiler-Fehler strukturiert auslesen" },
+    { "name": "capture_scene_render", "description": "Szene-Kamera → PNG für visuelle Prüfung" },
+    { "name": "analyze_scene_performance", "description": "Polycount/Draw-Call-Proxy/Lichter" },
+    { "name": "profile_play", "description": "Laufzeit-Profiling: Dev-Player bauen (FPS/Speicher/GC)" },
+    { "name": "build_animator_controller", "description": "Animator-Controller (States/Parameter/Transitions) für animierte Charaktere" },
+    { "name": "create_animation_clip", "description": "Prozedurale Animations-Clips aus Keyframes" },
+    { "name": "configure_asset_import", "description": "Texture/Model/Audio-Import-Einstellungen" },
+    { "name": "blender_run_python", "description": "3D-Assets in Blender erzeugen (bpy headless → GLB/FBX)" },
+    { "name": "blender_render_preview", "description": "3D-Modell-Vorschau rendern (CYCLES)" },
+    { "name": "blender_bake_pbr", "description": "Tileable PBR-Textur selbst backen (brick/rock/wood/metal)" },
+    { "name": "search_pbr_materials", "description": "CC0-PBR-Materialien auf ambientCG suchen" },
+    { "name": "download_pbr_material", "description": "CC0-PBR-Set (ambientCG) laden: BaseColor/Normal/Roughness/AO" },
+    { "name": "download_polyhaven_texture", "description": "CC0-PBR-Set von Poly Haven laden (zweite Premium-Quelle)" },
+    { "name": "pack_sprite_atlas", "description": "Sprites zu kohärentem Atlas packen (free-tex-packer)" },
+    { "name": "figma_export_images", "description": "Figma-UI als PNG/SVG exportieren" },
+    { "name": "krita_export", "description": ".kra/.psd → PNG konvertieren (Krita)" },
+    { "name": "add_project_package", "description": "Paket in manifest.json hinzufügen" },
+    { "name": "read_editor_log", "description": "Editor.log lesen" },
+    { "name": "gui_click", "description": "GUI-Klick an Koordinaten" },
+    { "name": "gui_inspect_window", "description": "UIA-Steuerelementbaum eines Fensters" }
+  ],
+  "compatibility": {
+    "platforms": ["win32"]
+  }
+}

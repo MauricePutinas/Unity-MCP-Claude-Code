@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+.eggs/
+build/
+
+# Lokale Konfiguration & Laufzeitdaten (Maschinenpfade/Secrets möglich)
+config.json
+.mcp.json
+*.bak
+*.log
+*.jsonl
+
+# Server-Datenbereich (falls in den Repo-Baum umgeleitet)
+data/
+jobs/
+backups/
+screenshots/
+textures/
+texpacker/
+editor-runs/
+project-configs/
+
+# Unity (generiert)
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+*.exe
+
+# Build-Output: Duplikat-Paketkopie ausschließen, Release-Artefakte (.mcpb + manifest) behalten
+dist/build/
+dist/*.zip
+dist/mcpb/server/
+
+# IDE / OS / Caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

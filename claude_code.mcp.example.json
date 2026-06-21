@@ -1,0 +1,19 @@
+{
+  "_comment": "Beispiel fuer Claude Code. Inhalt nach '.mcp.json' im Projekt-Root kopieren (projektweit, versionierbar) ODER via 'claude mcp add' registrieren. 'timeout' (ms) grosszuegig fuer lange Unity-Builds.",
+  "mcpServers": {
+    "unity-control": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "--directory",
+        "C:\\Pfad\\zu\\Unity-Hub-MCP",
+        "run",
+        "python",
+        "-m",
+        "unity_hub_mcp"
+      ],
+      "env": {},
+      "timeout": 600000
+    }
+  }
+}

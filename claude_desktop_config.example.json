@@ -1,0 +1,20 @@
+{
+  "_comment": "Beispiel fuer Claude Desktop. Inhalt nach %APPDATA%\\Claude\\claude_desktop_config.json uebernehmen (Settings -> Developer -> Edit Config) und Claude Desktop KOMPLETT neu starten. Falls 'uv' nicht im PATH der App ist: vollen Pfad zu uv.exe als 'command' eintragen ('where uv').",
+  "mcpServers": {
+    "unity-control": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "C:\\Pfad\\zu\\Unity-Hub-MCP",
+        "run",
+        "python",
+        "-m",
+        "unity_hub_mcp"
+      ],
+      "env": {
+        "_optional": "Eigene Pfade/Erlaubte-Roots hier ueberschreiben",
+        "UNITY_HUB_MCP_ALLOWED_ROOTS": "C:\\Users\\DeinName;D:\\Projekte"
+      }
+    }
+  }
+}

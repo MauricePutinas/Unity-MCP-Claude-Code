@@ -1,0 +1,17 @@
+{
+  "_comment": "Optionale Konfiguration. Datei nach config.json kopieren und anpassen, ODER stattdessen Umgebungsvariablen verwenden. Alle Felder sind optional – ohne Datei wird alles automatisch erkannt.",
+
+  "hub_exe": "C:\\Program Files\\Unity Hub\\Unity Hub.exe",
+  "editor_install_root": "C:\\Program Files\\Unity\\Hub\\Editor",
+  "secondary_install_root": "",
+
+  "allowed_roots": [
+    "C:\\Users\\DeinName\\UnityProjects",
+    "D:\\Projekte"
+  ],
+
+  "require_confirmation": true,
+  "dry_run_default": false,
+  "hub_cli_timeout": 120,
+  "editor_cli_timeout": 1800
+}
