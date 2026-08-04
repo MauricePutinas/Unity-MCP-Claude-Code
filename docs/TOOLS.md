@@ -165,3 +165,13 @@ die Pfad-Sandbox (`allowed_roots`).
 | `download_pbr_material` | CC0-PBR-Set (ambientCG) laden + Maps entpacken (baseColor/normal/roughness/ao/height/metallic) | RO-NET |
 | `search_polyhaven_textures` | CC0-Texturen auf Poly Haven suchen | RO-NET |
 | `download_polyhaven_texture` | CC0-PBR-Set (Poly Haven) laden + klassifizieren (inkl. `arm`) | RO-NET |
+
+## 18 · Vision & Verify — sehen / verstehen / prüfen
+| Tool | Zweck | Ann. |
+|---|---|---|
+| `dump_scene` | Szene als strukturiertes JSON zurücklesen (Hierarchie/Transforms/Komponenten[+Werte]) | W |
+| `inspect_gameobject` | Ein GameObject (Name/Pfad) mit voller Property-Tiefe als JSON | W |
+| `assert_scene` | Soll/Ist-Regeln gegen ein dump_scene-JSON prüfen (hasComponent/prop==/exists …) | RO |
+| `play_and_capture` | Echte Gameplay-Frames im Editor-PlayMode als PNG-Serie aufnehmen (Bewegung sichtbar) | W |
+| `read_image` | Bilddatei als echtes MCP-Bild-Inhaltselement zurückgeben (Claude sieht es direkt) | RO |
+| `visual_diff` | Zwei Renders pixelweise vergleichen (mean/max/Anteil geändert) + Heatmap schreiben | RO |

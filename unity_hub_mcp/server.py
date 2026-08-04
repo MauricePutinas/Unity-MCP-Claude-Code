@@ -15,13 +15,13 @@ import json
 from pathlib import Path
 from typing import Optional
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp import FastMCP, Image
 from mcp.types import ToolAnnotations
 
-from . import (animation, asset_import, authoring, blender, csharp_templates, deeplinks,
-               editor_cli, figma, gui, hub_cli, hub_settings, krita, license as license_mod,
-               logs, project_config, projects, releases, scene_builder, texpacker, textures,
-               ui, unity_cli)
+from . import (animation, asset_import, asserts, authoring, blender, csharp_templates, deeplinks,
+               editor_cli, figma, gui, hub_cli, hub_settings, image_tools, krita,
+               license as license_mod, logs, project_config, projects, releases, scene_builder,
+               texpacker, textures, ui, unity_cli)
 from .core import (SafetyError, get_logger, log_action, make_backup, read_json, redact)
 from .process import JobManager, find_processes, kill_by_name, launch_detached
 from .settings import load_settings
@@ -912,6 +912,86 @@ def analyze_scene_performance(project_path: str, scene_path: Optional[str] = Non
         return pg
     return _run("analyze_scene_performance", {"project_path": project_path, "scene_path": scene_path},
                 lambda: editor_cli.analyze_scene(SETTINGS, JOBS, Path(project_path), scene_path, version))
+
+
+# --- Vision & Verify: sehen / verstehen / prüfen ---------------------------
+@mcp.tool(annotations=WRITE)
+def dump_scene(project_path: str, output_json: str, scene_path: Optional[str] = None,
+               include_props: bool = True, version: Optional[str] = None) -> dict:
+    """**VERSTEHEN:** liest die Szene als strukturiertes JSON zurück (Job) — Hierarchie, Transforms,
+    Komponenten und (optional) deren Property-Werte. So sieht Claude EXAKT, was in der gebauten Szene
+    steht, statt es zu vermuten. Danach `output_json` lesen bzw. mit assert_scene prüfen."""
+    pg = _path_gate([project_path])
+    if pg:
+        return pg
+    return _run("dump_scene", {"project_path": project_path, "scene_path": scene_path},
+                lambda: editor_cli.dump_scene(SETTINGS, JOBS, Path(project_path), output_json,
+                                              scene_path, include_props, version))
+
+
+@mcp.tool(annotations=WRITE)
+def inspect_gameobject(project_path: str, target: str, output_json: str,
+                       scene_path: Optional[str] = None, version: Optional[str] = None) -> dict:
+    """**VERSTEHEN:** liest EIN GameObject (per Name oder '.../Pfad') mit voller Komponenten-/
+    Property-Tiefe als JSON (Job). Ideal, um ein konkretes Objekt (Player, Kamera) genau zu verstehen."""
+    pg = _path_gate([project_path])
+    if pg:
+        return pg
+    return _run("inspect_gameobject", {"project_path": project_path, "target": target},
+                lambda: editor_cli.inspect_gameobject(SETTINGS, JOBS, Path(project_path), target,
+                                                      output_json, scene_path, version))
+
+
+@mcp.tool(annotations=RO)
+def assert_scene(dump_json: str, rules: list) -> dict:
+    """**PRÜFEN:** wertet Regeln gegen ein dump_scene-JSON aus (Soll/Ist). Jede Regel hat `gameObject`
+    (Name oder '.../Pfad') plus Bedingungen: `exists`, `active`, `hasComponent`, `componentCount`,
+    `minChildren`, oder `component`+`prop`+`equals`. ok=True nur wenn ALLE Regeln erfüllt sind.
+    Beispiel: [{"gameObject":"Player","hasComponent":"Rigidbody"},
+              {"gameObject":"Main Camera","component":"CameraFollow","prop":"target","equals":"Player"}]."""
+    return _run("assert_scene", {"dump_json": dump_json, "rule_count": len(rules or [])},
+                lambda: asserts.assert_scene(dump_json, rules))
+
+
+@mcp.tool(annotations=RO)
+def visual_diff(image_a: str, image_b: str, out_diff: Optional[str] = None,
+                threshold: int = 12) -> dict:
+    """**PRÜFEN:** vergleicht zwei Renders (z.B. Baseline vs. aktuell) pixelweise — liefert
+    mean/max-Abweichung + Anteil geänderter Pixel und schreibt optional eine Diff-Heatmap nach
+    out_diff. So fängt Claude visuelle Regressionen und belegt Änderungen mit Zahlen + Bild."""
+    return _run("visual_diff", {"image_a": image_a, "image_b": image_b},
+                lambda: image_tools.visual_diff(image_a, image_b, out_diff, threshold))
+
+
+@mcp.tool(annotations=RO)
+def read_image(path: str, max_side: int = 1280) -> Image:
+    """**SEHEN:** gibt eine Bilddatei (Render/Screenshot) als echtes **MCP-Bild-Inhaltselement**
+    zurück, sodass Claude das Bild DIREKT im Tool-Ergebnis sieht — ohne separaten Datei-Lesevorgang.
+    Ideal direkt nach capture_scene_render / play_and_capture / render_animation_strip /
+    blender_render_preview. Wird für kompakte Ergebnisse auf max_side heruntergerechnet."""
+    p = Path(path)
+    if not p.exists():
+        raise SafetyError(f"Bild nicht gefunden: {path}")
+    data, fmt = image_tools.encode_for_display(path, max_side)
+    log_action(SETTINGS.action_log, "read_image", {"path": path}, '{"ok": true}', ok=True)
+    return Image(data=data, format=fmt)
+
+
+@mcp.tool(annotations=WRITE)
+def play_and_capture(project_path: str, scene_path: str, frames: int = 12, every: int = 6,
+                     width: int = 480, height: int = 270, capture_dir: Optional[str] = None,
+                     version: Optional[str] = None) -> dict:
+    """**SEHEN:** spielt die Szene im Editor-PlayMode und nimmt **N Kamera-Frames als PNG-Serie** auf
+    (Job) — so sieht Claude ECHTES Gameplay (Bewegung/Physik), nicht nur ein Standbild. `frames` =
+    Anzahl Aufnahmen, `every` = Frames Abstand dazwischen. Nach Jobende die Frames mit tile_strip
+    (image_tools) zu einem Kontaktbogen montieren und per read_image ansehen — oder einzeln."""
+    pg = _path_gate([project_path])
+    if pg:
+        return pg
+    return _run("play_and_capture", {"project_path": project_path, "scene_path": scene_path,
+                                     "frames": frames},
+                lambda: editor_cli.play_and_capture(SETTINGS, JOBS, Path(project_path), scene_path,
+                                                    frames, every, width, height, capture_dir, version))
 
 
 @mcp.tool(annotations=WRITE)

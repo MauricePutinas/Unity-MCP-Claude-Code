@@ -145,7 +145,8 @@ def run_method(settings, jobs: JobManager, project: Path, method: str,
                extra_args: list[str], kind: str, version: Optional[str] = None,
                accept_apiupdate: bool = False, inject: bool = True,
                nographics: bool = True,
-               extra_unity_flags: Optional[list[str]] = None) -> dict:
+               extra_unity_flags: Optional[list[str]] = None,
+               use_quit: bool = True) -> dict:
     exe = resolve_editor_exe(settings, version, project)
     if not exe:
         return {"ok": False, "error": "Keine passende Unity.exe gefunden."}
@@ -157,8 +158,12 @@ def run_method(settings, jobs: JobManager, project: Path, method: str,
     args = _base_batch_args(project, log_file, nographics=nographics)
     if extra_unity_flags:
         args += list(extra_unity_flags)
-    args += ["-executeMethod", f"UnityHubMcpAutomation.{method}", "-quit",
-             "-mcpResult", str(result_file)]
+    # PlayMode-Tools dürfen KEIN -quit haben (sonst quittet der Editor vor dem PlayMode);
+    # die Laufzeit-Probe beendet den Editor selbst via EditorApplication.Exit.
+    args += ["-executeMethod", f"UnityHubMcpAutomation.{method}"]
+    if use_quit:
+        args.append("-quit")
+    args += ["-mcpResult", str(result_file)]
     if accept_apiupdate:
         args.append("-accept-apiupdate")
     args += extra_args
@@ -190,6 +195,32 @@ def analyze_scene(settings, jobs: JobManager, project: Path,
     return run_method(settings, jobs, project, "AnalyzeScene", extra, "analyze", version=version)
 
 
+def dump_scene(settings, jobs: JobManager, project: Path, output_json: str,
+               scene_path: Optional[str] = None, include_props: bool = True,
+               version: Optional[str] = None) -> dict:
+    """Liest die Szene als strukturiertes JSON zurück (Hierarchie/Transforms/Komponenten[+Werte])."""
+    extra = ["-mcpOutput", output_json, "-mcpProps", "1" if include_props else "0"]
+    if scene_path:
+        extra += ["-mcpScene", scene_path]
+    res = run_method(settings, jobs, project, "DumpScene", extra, "dump", version=version)
+    if isinstance(res, dict):
+        res["output_json"] = output_json
+    return res
+
+
+def inspect_gameobject(settings, jobs: JobManager, project: Path, target: str,
+                       output_json: str, scene_path: Optional[str] = None,
+                       version: Optional[str] = None) -> dict:
+    """Liest EIN GameObject (per Name/Pfad) mit voller Komponenten-/Property-Tiefe als JSON."""
+    extra = ["-mcpTarget", target, "-mcpOutput", output_json]
+    if scene_path:
+        extra += ["-mcpScene", scene_path]
+    res = run_method(settings, jobs, project, "InspectGameObject", extra, "inspect", version=version)
+    if isinstance(res, dict):
+        res["output_json"] = output_json
+    return res
+
+
 def profile_play(settings, jobs: JobManager, project: Path, scene_path: str,
                  frames: int = 150, version: Optional[str] = None) -> dict:
     """SCHRITT 1 des Laufzeit-Profilings: baut einen Development-Player (mit Profiling-Probe) der Szene,
@@ -208,6 +239,26 @@ def profile_play(settings, jobs: JobManager, project: Path, scene_path: str,
         res["perf_file"] = str(perf_file)
         res["frames"] = frames
         res["next"] = "Nach Build-Ende: run_profiled_player(exe_path, perf_file, frames)."
+    return res
+
+
+def play_and_capture(settings, jobs: JobManager, project: Path, scene_path: str,
+                     frames: int = 12, every: int = 6, width: int = 480, height: int = 270,
+                     capture_dir: Optional[str] = None, version: Optional[str] = None) -> dict:
+    """SEHEN: nimmt im Editor-PlayMode N Kamera-Frames als PNG-Serie auf (echtes Gameplay).
+    Läuft mit Grafik (nographics=False + -force-d3d11); die McpCaptureProbe rendert + beendet."""
+    csharp_templates.inject_capture_probe(project)
+    if not capture_dir:
+        capture_dir = str(_make_run_dir(settings, "capture") / "frames")
+    Path(capture_dir).mkdir(parents=True, exist_ok=True)
+    res = run_method(settings, jobs, project, "PlayAndCapture",
+                     ["-mcpScene", scene_path, "-mcpCaptureDir", capture_dir,
+                      "-mcpCaptureFrames", str(frames), "-mcpCaptureEvery", str(every),
+                      "-mcpCaptureW", str(width), "-mcpCaptureH", str(height)],
+                     "capture", version=version, nographics=False,
+                     extra_unity_flags=["-force-d3d11"], use_quit=False)
+    if isinstance(res, dict):
+        res["capture_dir"] = capture_dir
     return res
 
 
