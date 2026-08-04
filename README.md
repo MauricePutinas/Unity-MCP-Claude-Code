@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11-blue)
 ![Python](https://img.shields.io/badge/Python-%E2%89%A53.10-3776AB)
-![Tools](https://img.shields.io/badge/Tools-100-success)
+![Tools](https://img.shields.io/badge/Tools-104-success)
 ![MCP](https://img.shields.io/badge/MCP-conformance%20checked-blueviolet)
 ![Tested](https://img.shields.io/badge/Unity-6000.4%20%2F%20Hub%203.18-black)
 
@@ -20,7 +20,7 @@ Beschreibung bauen, Assets selbst erzeugen, Tests laufen lassen, profilen und am
 
 ## Inhalt
 - [Highlights](#highlights)
-- [Was kann Claude damit? (100 Tools)](#was-kann-claude-damit-94-tools)
+- [Was kann Claude damit? (104 Tools)](#was-kann-claude-damit-94-tools)
 - [„Game from scratch" in einer Pipeline](#game-from-scratch-in-einer-pipeline)
 - [Premium-Grafik selbst erzeugen](#premium-grafik-selbst-erzeugen)
 - [Steuerungsstrategie](#steuerungsstrategie)
@@ -45,7 +45,7 @@ Beschreibung bauen, Assets selbst erzeugen, Tests laufen lassen, profilen und am
 
 ---
 
-## Was kann Claude damit? (100 Tools)
+## Was kann Claude damit? (104 Tools)
 
 Vollständiger Katalog mit Parametern: **[docs/TOOLS.md](docs/TOOLS.md)**. Überblick nach Bereich:
 
@@ -68,7 +68,7 @@ Vollständiger Katalog mit Parametern: **[docs/TOOLS.md](docs/TOOLS.md)**. Über
 | 15 | **Figma-UI-Export** | 2 | `figma_export_images`, `figma_get_outline` |
 | 16 | **Krita** | 2 | `krita_export`, `krita_open` |
 | 17 | **Premium-PBR-Texturen** | 4 | `download_pbr_material`, `download_polyhaven_texture` |
-| 18 | **Vision & Verify** *(neu)* | 6 | `dump_scene`, `inspect_gameobject`, `assert_scene`, `play_and_capture`, `read_image`, `visual_diff` |
+| 18 | **Vision & Verify** *(neu)* | 10 | `dump_scene`, `inspect_gameobject`, `get_ui_layout`, `assert_scene`, `play_and_capture`, `render_scene_multi`, `render_animation_strip`, `run_play_scenario`, `read_image`, `visual_diff` |
 
 ---
 
@@ -76,9 +76,9 @@ Vollständiger Katalog mit Parametern: **[docs/TOOLS.md](docs/TOOLS.md)**. Über
 
 Damit Claude nicht „blind" baut, sondern das Ergebnis wirklich **wahrnimmt und belegt**:
 
-- **Sehen:** `play_and_capture` nimmt echte **Gameplay-Frames im PlayMode** auf (Bewegung/Physik sichtbar, nicht nur ein Standbild); `read_image` gibt Renders als **echtes MCP-Bild** direkt ins Tool-Ergebnis.
-- **Verstehen:** `dump_scene` / `inspect_gameobject` lesen die gebaute Szene als **strukturiertes JSON** zurück (Hierarchie, Komponenten, Property-Werte) — Soll/Ist statt Vermutung.
-- **Prüfen:** `assert_scene` wertet Regeln gegen das Dump aus (z. B. „Player hat Rigidbody", „Kamera folgt Player"); `visual_diff` fängt **visuelle Regressionen** (Baseline-Vergleich + Heatmap).
+- **Sehen:** `play_and_capture` nimmt echte **Gameplay-Frames im PlayMode** auf (Bewegung/Physik sichtbar, nicht nur ein Standbild); `render_scene_multi` rendert die Szene aus N Winkeln (**Turntable**) oder als **Wireframe** (deckt Lücken/Z-Fighting auf); `render_animation_strip` zeigt einen Clip als **Posen-Serie**; `read_image` gibt Renders als **echtes MCP-Bild** direkt ins Tool-Ergebnis.
+- **Verstehen:** `dump_scene` / `inspect_gameobject` lesen die gebaute Szene als **strukturiertes JSON** zurück (Hierarchie, Komponenten, Property-Werte); `get_ui_layout` liest Canvas/RectTransforms — Soll/Ist statt Vermutung.
+- **Prüfen:** `assert_scene` wertet Regeln gegen das Dump aus (z. B. „Player hat Rigidbody", „Kamera folgt Player"); `run_play_scenario` misst den **Laufzeit-Zustand** im PlayMode (Bewegung + `[MCP_EVENT]`-Logs); `visual_diff` fängt **visuelle Regressionen** (Baseline-Vergleich + Heatmap).
 
 Der Server ist zudem gegen die offizielle **MCP-Conformance-Suite** geprüft (spec-konform in allem, was er implementiert; alle Tool-Schemas gültig).
 

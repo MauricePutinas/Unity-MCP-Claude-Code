@@ -734,6 +734,113 @@ public static class UnityHubMcpAutomation
         catch (Exception e) { r.error = e.Message; Done(r, 3); }
     }
 
+    // ---------------------------------------------------------------- Animations-Clip als Frame-Serie rendern (SEHEN)
+    public static void RenderAnimationStrip()
+    {
+        var r = new McpResult { action = "render_anim_strip", ok = false };
+        try
+        {
+            string scene = GetArg("-mcpScene");
+            string clipSpec = GetArg("-mcpClip");
+            string target = GetArg("-mcpTarget");
+            string outDir = GetArg("-mcpOutput");
+            int samples = int.TryParse(GetArg("-mcpSamples"), out var ss) ? ss : 6; if (samples < 2) samples = 2;
+            int w = int.TryParse(GetArg("-mcpWidth"), out var ww) ? ww : 480;
+            int h = int.TryParse(GetArg("-mcpHeight"), out var hh) ? hh : 270;
+            if (!string.IsNullOrEmpty(scene)) EditorSceneManager.OpenScene(scene, OpenSceneMode.Single);
+            var clip = LoadClip(clipSpec);
+            if (clip == null) throw new Exception("Clip nicht gefunden: " + clipSpec);
+            var go = GameObject.Find(target);
+            if (go == null) throw new Exception("Target nicht gefunden: " + target);
+            var cam = Camera.main ?? UnityEngine.Object.FindFirstObjectByType<Camera>();
+            if (cam == null) throw new Exception("keine Kamera in der Szene");
+            Directory.CreateDirectory(outDir);
+            var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear); rt.Create();
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            int saved = 0;
+            AnimationMode.StartAnimationMode();
+            try
+            {
+                for (int i = 0; i < samples; i++)
+                {
+                    float t = clip.length * (samples == 1 ? 0f : (float)i / (samples - 1));
+                    AnimationMode.BeginSampling();
+                    AnimationMode.SampleAnimationClip(go, clip, t);
+                    AnimationMode.EndSampling();
+                    var prevRT = cam.targetTexture; var prevActive = RenderTexture.active;
+                    cam.targetTexture = rt; cam.Render(); RenderTexture.active = rt;
+                    tex.ReadPixels(new Rect(0, 0, w, h), 0, 0, false); tex.Apply(false);
+                    cam.targetTexture = prevRT; RenderTexture.active = prevActive;
+                    File.WriteAllBytes(Path.Combine(outDir, "anim_" + i.ToString("000") + ".png"), ImageConversion.EncodeToPNG(tex));
+                    saved++;
+                }
+            }
+            finally
+            {
+                AnimationMode.StopAnimationMode();
+                rt.Release(); UnityEngine.Object.DestroyImmediate(rt); UnityEngine.Object.DestroyImmediate(tex);
+            }
+            r.ok = saved > 0; r.output = outDir.Replace("\\", "/"); r.meshCount = saved;
+            Done(r, r.ok ? 0 : 2);
+        }
+        catch (Exception e) { r.error = e.Message; Done(r, 3); }
+    }
+
+    // ---------------------------------------------------------------- Szene aus N Winkeln / Wireframe rendern (SEHEN)
+    public static void RenderMulti()
+    {
+        var r = new McpResult { action = "render_multi", ok = false };
+        try
+        {
+            string scene = GetArg("-mcpScene");
+            string outDir = GetArg("-mcpOutput");
+            int angles = int.TryParse(GetArg("-mcpAngles"), out var an) ? an : 4; if (angles < 1) angles = 4;
+            bool wire = GetArg("-mcpWireframe") == "1";
+            int w = int.TryParse(GetArg("-mcpWidth"), out var ww) ? ww : 480;
+            int h = int.TryParse(GetArg("-mcpHeight"), out var hh) ? hh : 360;
+            if (!string.IsNullOrEmpty(scene)) EditorSceneManager.OpenScene(scene, OpenSceneMode.Single);
+            var rends = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            Bounds b = new Bounds(Vector3.zero, Vector3.one); bool hasB = false;
+            foreach (var rd in rends) { if (!hasB) { b = rd.bounds; hasB = true; } else b.Encapsulate(rd.bounds); }
+            Vector3 center = b.center; float radius = Mathf.Max(b.extents.magnitude, 1f); float dist = radius * 2.6f;
+            var camGo = new GameObject("__McpMultiCam");
+            var cam = camGo.AddComponent<Camera>(); cam.clearFlags = CameraClearFlags.Skybox;
+            Directory.CreateDirectory(outDir);
+            var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear); rt.Create();
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            int saved = 0;
+            try
+            {
+                for (int i = 0; i < angles; i++)
+                {
+                    float yaw = 360f * i / angles;
+                    Quaternion rot = Quaternion.Euler(20f, yaw, 0f);
+                    cam.transform.position = center + rot * new Vector3(0, 0, -dist);
+                    cam.transform.rotation = Quaternion.LookRotation(center - cam.transform.position, Vector3.up);
+                    var prevRT = cam.targetTexture; var prevActive = RenderTexture.active;
+                    cam.targetTexture = rt;
+                    if (wire) GL.wireframe = true;
+                    cam.Render();
+                    if (wire) GL.wireframe = false;
+                    RenderTexture.active = rt;
+                    tex.ReadPixels(new Rect(0, 0, w, h), 0, 0, false); tex.Apply(false);
+                    cam.targetTexture = prevRT; RenderTexture.active = prevActive;
+                    File.WriteAllBytes(Path.Combine(outDir, "angle_" + i.ToString("000") + ".png"), ImageConversion.EncodeToPNG(tex));
+                    saved++;
+                }
+            }
+            finally
+            {
+                GL.wireframe = false;
+                UnityEngine.Object.DestroyImmediate(camGo);
+                rt.Release(); UnityEngine.Object.DestroyImmediate(rt); UnityEngine.Object.DestroyImmediate(tex);
+            }
+            r.ok = saved > 0; r.output = outDir.Replace("\\", "/"); r.meshCount = saved;
+            Done(r, r.ok ? 0 : 2);
+        }
+        catch (Exception e) { r.error = e.Message; Done(r, 3); }
+    }
+
     // ---------------------------------------------------------------- Statische Szenen-Performance
     public static void AnalyzeScene()
     {
@@ -922,6 +1029,61 @@ public static class UnityHubMcpAutomation
         catch (Exception e) { r.error = e.Message; Done(r, 3); }
     }
 
+    // ---------------------------------------------------------------- UI-Layout auslesen (VERSTEHEN)
+    static string V2(Vector2 v) => "[" + F(v.x) + "," + F(v.y) + "]";
+
+    public static void GetUiLayout()
+    {
+        var r = new McpResult { action = "get_ui_layout", ok = false };
+        try
+        {
+            string scene = GetArg("-mcpScene");
+            string output = GetArg("-mcpOutput");
+            if (!string.IsNullOrEmpty(scene)) EditorSceneManager.OpenScene(scene, OpenSceneMode.Single);
+            Canvas.ForceUpdateCanvases();
+            var sb = new StringBuilder(1024);
+            sb.Append("{\"canvases\":[");
+            var canvases = UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            int cn = 0;
+            foreach (var canvas in canvases)
+            {
+                var crt = canvas.transform as RectTransform;
+                if (cn++ > 0) sb.Append(",");
+                sb.Append("{\"name\":\"").Append(Esc(canvas.name)).Append("\"");
+                sb.Append(",\"renderMode\":\"").Append(canvas.renderMode.ToString()).Append("\"");
+                sb.Append(",\"size\":").Append(crt != null ? V2(crt.rect.size) : "[0,0]");
+                sb.Append(",\"elements\":[");
+                bool first = true;
+                foreach (var rt in canvas.GetComponentsInChildren<RectTransform>(true))
+                {
+                    if (rt == crt) continue;
+                    if (!first) sb.Append(","); first = false;
+                    var corners = new Vector3[4]; rt.GetWorldCorners(corners);
+                    sb.Append("{\"name\":\"").Append(Esc(rt.name)).Append("\"");
+                    sb.Append(",\"anchoredPosition\":").Append(V2(rt.anchoredPosition));
+                    sb.Append(",\"sizeDelta\":").Append(V2(rt.sizeDelta));
+                    sb.Append(",\"anchorMin\":").Append(V2(rt.anchorMin));
+                    sb.Append(",\"anchorMax\":").Append(V2(rt.anchorMax));
+                    sb.Append(",\"pivot\":").Append(V2(rt.pivot));
+                    sb.Append(",\"rect\":").Append(V2(rt.rect.size));
+                    sb.Append(",\"worldRect\":[").Append(F(corners[0].x)).Append(",").Append(F(corners[0].y))
+                      .Append(",").Append(F(corners[2].x)).Append(",").Append(F(corners[2].y)).Append("]}");
+                }
+                sb.Append("]}");
+            }
+            sb.Append("]}");
+            if (!string.IsNullOrEmpty(output))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output)));
+                File.WriteAllText(output, sb.ToString());
+                r.output = output.Replace("\\", "/"); r.ok = true;
+            }
+            else { r.result = sb.ToString(); r.ok = true; }
+            Done(r, r.ok ? 0 : 2);
+        }
+        catch (Exception e) { r.error = e.Message; Done(r, 3); }
+    }
+
     // ---------------------------------------------------------------- Asset-Import-Einstellungen
     static void SetReflect(object target, PropSpec p)
     {
@@ -982,6 +1144,19 @@ public static class UnityHubMcpAutomation
             EditorApplication.EnterPlaymode();
         }
         catch (Exception e) { Debug.LogError("[MCP] PlayAndCapture: " + e.Message); Environment.ExitCode = 3; }
+    }
+
+    // ---------------------------------------------------------------- Play-Szenario abspielen + Zustand asserten (PRÜFEN)
+    public static void RunPlayScenario()
+    {
+        try
+        {
+            string scene = GetArg("-mcpScene");
+            if (!string.IsNullOrEmpty(scene)) EditorSceneManager.OpenScene(scene, OpenSceneMode.Single);
+            // McpScenarioProbe misst N Frames lang beobachtete Objekte + [MCP_EVENT]-Logs, schreibt JSON, beendet.
+            EditorApplication.EnterPlaymode();
+        }
+        catch (Exception e) { Debug.LogError("[MCP] RunPlayScenario: " + e.Message); Environment.ExitCode = 3; }
     }
 
     // ---------------------------------------------------------------- Animation / Animator
@@ -1332,6 +1507,120 @@ def inject_capture_probe(project_path: Path) -> Path:
 def remove_capture_probe(project_path: Path) -> bool:
     removed = False
     target = project_path / PROBE_REL_DIR / CAPTURE_PROBE_FILENAME
+    for p in (target, Path(str(target) + ".meta")):
+        try:
+            if p.exists():
+                p.unlink(); removed = True
+        except OSError:
+            pass
+    return removed
+
+
+SCENARIO_PROBE_FILENAME = "McpScenarioProbe.cs"
+
+SCENARIO_PROBE_SOURCE = r'''// AUTO-GENERATED by unity-hub-mcp. Play-Szenario-Probe. Darf gelöscht werden.
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using UnityEngine;
+
+public class McpScenarioProbe : MonoBehaviour
+{
+    static readonly List<string> _events = new List<string>();
+    static readonly System.Globalization.CultureInfo IC = System.Globalization.CultureInfo.InvariantCulture;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot()
+    {
+        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-mcpScenarioOut") < 0) return;
+        var go = new GameObject("__McpScenarioProbe");
+        DontDestroyOnLoad(go);
+        go.hideFlags = HideFlags.HideAndDontSave;
+        go.AddComponent<McpScenarioProbe>();
+    }
+
+    static string Arg(string n)
+    {
+        var a = System.Environment.GetCommandLineArgs();
+        for (int i = 0; i < a.Length - 1; i++) if (a[i] == n) return a[i + 1];
+        return null;
+    }
+
+    static string Esc(string s)
+    {
+        if (s == null) return "";
+        var b = new StringBuilder();
+        foreach (char c in s) { if (c == '"' || c == '\\') b.Append('\\').Append(c); else if (c == '\n') b.Append("\\n"); else if (c < 0x20) b.Append(' '); else b.Append(c); }
+        return b.ToString();
+    }
+    static string V3(Vector3 v) => "[" + v.x.ToString("0.###", IC) + "," + v.y.ToString("0.###", IC) + "," + v.z.ToString("0.###", IC) + "]";
+
+    void OnEnable() { Application.logMessageReceived += OnLog; }
+    void OnDisable() { Application.logMessageReceived -= OnLog; }
+    void OnLog(string msg, string stack, LogType t) { if (msg != null && msg.Contains("[MCP_EVENT]") && _events.Count < 200) _events.Add(msg); }
+
+    IEnumerator Start()
+    {
+        string outPath = Arg("-mcpScenarioOut");
+        int frames = 120; int.TryParse(Arg("-mcpScenarioFrames"), out frames); if (frames <= 0) frames = 120;
+        string watch = Arg("-mcpWatch") ?? "";
+        var names = new List<string>(watch.Split(new char[] { ';' }, System.StringSplitOptions.RemoveEmptyEntries));
+        var start = new Dictionary<string, Vector3>();
+        foreach (var n in names) { var go = GameObject.Find(n); if (go != null) start[n] = go.transform.position; }
+
+        for (int i = 0; i < 15; i++) yield return null;   // Warmup
+        for (int i = 0; i < frames; i++) yield return null;
+
+        var sb = new StringBuilder();
+        sb.Append("{\"frames\":").Append(frames).Append(",\"watched\":[");
+        bool first = true;
+        foreach (var n in names)
+        {
+            if (!first) sb.Append(","); first = false;
+            var go = GameObject.Find(n);
+            bool exists = go != null;
+            Vector3 s0 = start.ContainsKey(n) ? start[n] : Vector3.zero;
+            Vector3 s1 = exists ? go.transform.position : s0;
+            float dist = exists && start.ContainsKey(n) ? Vector3.Distance(s0, s1) : 0f;
+            sb.Append("{\"name\":\"").Append(Esc(n)).Append("\",\"existsAtEnd\":").Append(exists ? "true" : "false")
+              .Append(",\"startPos\":").Append(V3(s0)).Append(",\"endPos\":").Append(V3(s1))
+              .Append(",\"moved\":").Append(dist > 0.01f ? "true" : "false")
+              .Append(",\"distance\":").Append(dist.ToString("0.###", IC)).Append("}");
+        }
+        sb.Append("],\"events\":[");
+        for (int i = 0; i < _events.Count; i++) { if (i > 0) sb.Append(","); sb.Append("\"").Append(Esc(_events[i])).Append("\""); }
+        sb.Append("]}");
+        try { if (!string.IsNullOrEmpty(outPath)) File.WriteAllText(outPath, sb.ToString()); }
+        catch (System.Exception e) { Debug.LogError("[MCP] scenario write: " + e.Message); }
+        Debug.Log("[MCP_SCENARIO] events=" + _events.Count);
+        Finish();
+    }
+
+    void Finish()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+        UnityEditor.EditorApplication.Exit(0);
+#else
+        Application.Quit();
+#endif
+    }
+}
+'''
+
+
+def inject_scenario_probe(project_path: Path) -> Path:
+    d = project_path / PROBE_REL_DIR
+    d.mkdir(parents=True, exist_ok=True)
+    target = d / SCENARIO_PROBE_FILENAME
+    target.write_text(SCENARIO_PROBE_SOURCE, encoding="utf-8")
+    return target
+
+
+def remove_scenario_probe(project_path: Path) -> bool:
+    removed = False
+    target = project_path / PROBE_REL_DIR / SCENARIO_PROBE_FILENAME
     for p in (target, Path(str(target) + ".meta")):
         try:
             if p.exists():

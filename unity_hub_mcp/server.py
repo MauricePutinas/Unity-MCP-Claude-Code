@@ -995,6 +995,66 @@ def play_and_capture(project_path: str, scene_path: str, frames: int = 12, every
 
 
 @mcp.tool(annotations=WRITE)
+def get_ui_layout(project_path: str, output_json: str, scene_path: Optional[str] = None,
+                  version: Optional[str] = None) -> dict:
+    """**VERSTEHEN (UI):** liest alle Canvases + RectTransforms als JSON (Job) — Anker, Pivot, sizeDelta
+    und berechnete Screen-Rects (worldRect: [xMin,yMin,xMax,yMax]). So prüft Claude UI-Layout,
+    Überlappungen oder ob Elemente aus dem sichtbaren Bereich rutschen."""
+    pg = _path_gate([project_path])
+    if pg:
+        return pg
+    return _run("get_ui_layout", {"project_path": project_path, "scene_path": scene_path},
+                lambda: editor_cli.get_ui_layout(SETTINGS, JOBS, Path(project_path), output_json,
+                                                 scene_path, version))
+
+
+@mcp.tool(annotations=WRITE)
+def render_animation_strip(project_path: str, clip: str, target: str, out_dir: str,
+                           samples: int = 6, width: int = 480, height: int = 270,
+                           scene_path: Optional[str] = None, version: Optional[str] = None) -> dict:
+    """**SEHEN:** rendert einen AnimationClip als **Frame-Serie (N Posen)** auf ein Ziel-GameObject (Job).
+    clip = '.anim'-Pfad oder 'Modell.fbx::ClipName'; target = GameObject-Name. Danach die PNGs mit
+    tile_strip montieren + read_image ansehen — so prüft Claude, ob eine Animation stimmt."""
+    pg = _path_gate([project_path])
+    if pg:
+        return pg
+    return _run("render_animation_strip", {"project_path": project_path, "clip": clip, "target": target},
+                lambda: editor_cli.render_animation_strip(SETTINGS, JOBS, Path(project_path), clip, target,
+                                                          out_dir, samples, width, height, scene_path, version))
+
+
+@mcp.tool(annotations=WRITE)
+def render_scene_multi(project_path: str, out_dir: str, angles: int = 4, wireframe: bool = False,
+                       width: int = 480, height: int = 360, scene_path: Optional[str] = None,
+                       version: Optional[str] = None) -> dict:
+    """**SEHEN:** rendert die Szene aus **N Winkeln (Turntable)** in eine PNG-Serie (Job), optional als
+    **Wireframe** (deckt Lücken/Z-Fighting/Skalierungsfehler auf, die ein Standbild verbirgt). Danach
+    mit tile_strip montieren + read_image ansehen."""
+    pg = _path_gate([project_path])
+    if pg:
+        return pg
+    return _run("render_scene_multi", {"project_path": project_path, "angles": angles, "wireframe": wireframe},
+                lambda: editor_cli.render_scene_multi(SETTINGS, JOBS, Path(project_path), out_dir,
+                                                      angles, wireframe, width, height, scene_path, version))
+
+
+@mcp.tool(annotations=WRITE)
+def run_play_scenario(project_path: str, scene_path: str, output_json: str,
+                      watch: Optional[list] = None, frames: int = 120,
+                      version: Optional[str] = None) -> dict:
+    """**PRÜFEN:** spielt die Szene im PlayMode und misst den **Laufzeit-Zustand** (Job): für jedes
+    beobachtete GameObject in `watch` Start-/End-Position, ob es sich bewegt hat + Distanz, ob es am
+    Ende noch existiert — plus alle Debug.Log-Zeilen mit dem Marker `[MCP_EVENT]`. So belegt Claude
+    Verhalten ('Player bewegt sich vorwärts', 'Münze eingesammelt') statt es nur anzunehmen."""
+    pg = _path_gate([project_path])
+    if pg:
+        return pg
+    return _run("run_play_scenario", {"project_path": project_path, "scene_path": scene_path},
+                lambda: editor_cli.run_play_scenario(SETTINGS, JOBS, Path(project_path), scene_path,
+                                                     output_json, watch, frames, version))
+
+
+@mcp.tool(annotations=WRITE)
 def profile_play(project_path: str, scene_path: str, frames: int = 150,
                  version: Optional[str] = None) -> dict:
     """Laufzeit-Profiling SCHRITT 1 (Job): baut einen **Development-Player** der Szene (inkl. Profiling-

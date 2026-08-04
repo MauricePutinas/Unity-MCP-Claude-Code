@@ -221,6 +221,63 @@ def inspect_gameobject(settings, jobs: JobManager, project: Path, target: str,
     return res
 
 
+def get_ui_layout(settings, jobs: JobManager, project: Path, output_json: str,
+                  scene_path: Optional[str] = None, version: Optional[str] = None) -> dict:
+    """VERSTEHEN (UI): liest Canvases + RectTransforms (Anker/Pivot/sizeDelta/berechnete Rects) als JSON."""
+    extra = ["-mcpOutput", output_json]
+    if scene_path:
+        extra += ["-mcpScene", scene_path]
+    res = run_method(settings, jobs, project, "GetUiLayout", extra, "uilayout", version=version)
+    if isinstance(res, dict):
+        res["output_json"] = output_json
+    return res
+
+
+def render_animation_strip(settings, jobs: JobManager, project: Path, clip: str, target: str,
+                           out_dir: str, samples: int = 6, width: int = 480, height: int = 270,
+                           scene_path: Optional[str] = None, version: Optional[str] = None) -> dict:
+    """SEHEN: rendert einen AnimationClip als Frame-Serie (N Posen) auf ein Ziel-GameObject."""
+    extra = ["-mcpClip", clip, "-mcpTarget", target, "-mcpOutput", out_dir,
+             "-mcpSamples", str(samples), "-mcpWidth", str(width), "-mcpHeight", str(height)]
+    if scene_path:
+        extra += ["-mcpScene", scene_path]
+    res = run_method(settings, jobs, project, "RenderAnimationStrip", extra, "animstrip",
+                     version=version, nographics=False, extra_unity_flags=["-force-d3d11"])
+    if isinstance(res, dict):
+        res["out_dir"] = out_dir
+    return res
+
+
+def render_scene_multi(settings, jobs: JobManager, project: Path, out_dir: str,
+                       angles: int = 4, wireframe: bool = False, width: int = 480, height: int = 360,
+                       scene_path: Optional[str] = None, version: Optional[str] = None) -> dict:
+    """SEHEN: rendert die Szene aus N Winkeln (Turntable), optional Wireframe (deckt Lücken/Z-Fighting auf)."""
+    extra = ["-mcpOutput", out_dir, "-mcpAngles", str(angles),
+             "-mcpWireframe", "1" if wireframe else "0",
+             "-mcpWidth", str(width), "-mcpHeight", str(height)]
+    if scene_path:
+        extra += ["-mcpScene", scene_path]
+    res = run_method(settings, jobs, project, "RenderMulti", extra, "rendermulti",
+                     version=version, nographics=False, extra_unity_flags=["-force-d3d11"])
+    if isinstance(res, dict):
+        res["out_dir"] = out_dir
+    return res
+
+
+def run_play_scenario(settings, jobs: JobManager, project: Path, scene_path: str, output_json: str,
+                      watch: Optional[list] = None, frames: int = 120,
+                      version: Optional[str] = None) -> dict:
+    """PRÜFEN: spielt die Szene im PlayMode, misst beobachtete Objekte (Bewegung) + [MCP_EVENT]-Logs."""
+    csharp_templates.inject_scenario_probe(project)
+    extra = ["-mcpScene", scene_path, "-mcpScenarioOut", output_json,
+             "-mcpScenarioFrames", str(frames), "-mcpWatch", ";".join(watch or [])]
+    res = run_method(settings, jobs, project, "RunPlayScenario", extra, "scenario",
+                     version=version, use_quit=False)
+    if isinstance(res, dict):
+        res["output_json"] = output_json
+    return res
+
+
 def profile_play(settings, jobs: JobManager, project: Path, scene_path: str,
                  frames: int = 150, version: Optional[str] = None) -> dict:
     """SCHRITT 1 des Laufzeit-Profilings: baut einen Development-Player (mit Profiling-Probe) der Szene,

@@ -171,7 +171,11 @@ die Pfad-Sandbox (`allowed_roots`).
 |---|---|---|
 | `dump_scene` | Szene als strukturiertes JSON zurücklesen (Hierarchie/Transforms/Komponenten[+Werte]) | W |
 | `inspect_gameobject` | Ein GameObject (Name/Pfad) mit voller Property-Tiefe als JSON | W |
+| `get_ui_layout` | Canvases + RectTransforms als JSON (Anker/Pivot/sizeDelta/berechnete Screen-Rects) | W |
 | `assert_scene` | Soll/Ist-Regeln gegen ein dump_scene-JSON prüfen (hasComponent/prop==/exists …) | RO |
 | `play_and_capture` | Echte Gameplay-Frames im Editor-PlayMode als PNG-Serie aufnehmen (Bewegung sichtbar) | W |
+| `render_scene_multi` | Szene aus N Winkeln (Turntable) rendern, optional Wireframe (Lücken/Z-Fighting) | W |
+| `render_animation_strip` | AnimationClip als Posen-Serie (N Samples) auf ein Ziel rendern | W |
+| `run_play_scenario` | PlayMode-Zustand messen: beobachtete Objekte (Bewegung/Distanz) + [MCP_EVENT]-Logs | W |
 | `read_image` | Bilddatei als echtes MCP-Bild-Inhaltselement zurückgeben (Claude sieht es direkt) | RO |
 | `visual_diff` | Zwei Renders pixelweise vergleichen (mean/max/Anteil geändert) + Heatmap schreiben | RO |
